@@ -298,10 +298,15 @@
 
                 // 블럭 타입별 에디터 UI
                 if (b.type === 'theme') {
+                    const displayCover = b.coverName || escapeHTML(b.cover);
                     html += `
                         <div class="input-group mb-2">
-                            <label>앨범 커버 이미지 URL</label>
-                            <input type="text" value="${escapeHTML(b.cover)}" placeholder="URL 입력" oninput="blocks['${charId}'][${bIdx}].cover=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')">
+                            <label>앨범 커버 이미지</label>
+                            <div class="flex gap-2">
+                                <input type="text" value="${displayCover}" placeholder="URL 입력" oninput="blocks['${charId}'][${bIdx}].cover=this.value; blocks['${charId}'][${bIdx}].coverName=''; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="flex-1">
+                                <input type="file" id="f_cover_${charId}_${bIdx}" accept="image/*" class="hidden" onchange="handleBlockFile(event, '${charId}', ${bIdx})">
+                                <button type="button" onclick="document.getElementById('f_cover_${charId}_${bIdx}').click()" class="btn-outline shrink-0">첨부</button>
+                            </div>
                         </div>
                         <div class="flex gap-2">
                             <div class="input-group mb-0 flex-1"><label>곡 제목</label><input type="text" value="${escapeHTML(b.song)}" oninput="blocks['${charId}'][${bIdx}].song=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')"></div>
@@ -383,6 +388,20 @@
                     const targetInput = document.getElementById(targetId);
                     targetInput.dataset.base64 = e.target.result;
                     targetInput.value = `[첨부됨] ${file.name}`;
+                    if (!isInitialLoad) debouncedUpdate();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function handleBlockFile(event, charId, bIdx) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    blocks[charId][bIdx].cover = e.target.result;
+                    blocks[charId][bIdx].coverName = `[첨부됨] ${file.name}`;
+                    renderBlocksEditor(charId);
                     if (!isInitialLoad) debouncedUpdate();
                 };
                 reader.readAsDataURL(file);
@@ -476,7 +495,7 @@
                             </div>
                             <div style="color: ${themeColor};">
                                 <svg class="w-6 h-6 play-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
-                                <svg class="w-6 h-6 pause-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                                <svg class="w-6 h-6 pause-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
                             </div>
                             <div class="flex items-end gap-1 h-4 ml-2">
                                 <div class="w-1 h-1 rounded-full eq-bar" style="background-color: ${themeColor}; opacity: 0.6;"></div>
