@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>페어 프로필 메이커</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"></script>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body { font-family: 'Pretendard', sans-serif; overflow: hidden; }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f4f4f5; }
+        ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 4px; }
+        
+        .section-title { font-weight: 800; font-size: 1.05rem; color: #18181b; margin: 2.5rem 0 1rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid #e4e4e7; display: flex; justify-content: space-between; align-items: center; letter-spacing: -0.02em; }
+        .sub-title { font-weight: 700; font-size: 0.85rem; color: #3f3f46; margin: 1.5rem 0 0.8rem 0; padding-left: 0.5rem; border-left: 3px solid #a1a1aa; display: flex; justify-content: space-between; align-items: center; }
+        
+        .input-group { margin-bottom: 1.2rem; }
+        .input-group label { display: block; font-size: 0.75rem; font-weight: 600; color: #52525b; margin-bottom: 0.4rem; letter-spacing: -0.01em; }
+        .input-group input[type="text"], .input-group textarea { width: 100%; padding: 0.7rem; border: 1px solid #e4e4e7; border-radius: 0.4rem; font-size: 0.85rem; background: #fafafa; color: #27272a; transition: all 0.2s ease; outline: none; }
+        .input-group input[type="text"]:focus, .input-group textarea:focus { border-color: #3f3f46; background: #fff; box-shadow: 0 0 0 2px rgba(63, 63, 70, 0.1); }
+        .input-group textarea { resize: vertical; min-height: 60px; }
+        
+        .btn-outline { background: #fff; border: 1px solid #d4d4d8; color: #3f3f46; padding: 0.3rem 0.6rem; border-radius: 0.3rem; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .btn-outline:hover { background: #f4f4f5; color: #18181b; border-color: #a1a1aa; }
+        
+        .dynamic-list-box { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 0.4rem; padding: 1rem; margin-bottom: 1rem; position: relative; }
+    </style>
+</head>
+<body class="bg-zinc-100 flex h-screen w-screen overflow-hidden relative">
+
+    <!-- 왼쪽: 빌더 패널 -->
+    <aside id="editor-panel" class="w-full md:w-[500px] h-full bg-white border-r border-zinc-200 flex flex-col shadow-xl z-10 shrink-0">
+        <div class="p-5 border-b border-zinc-200 bg-zinc-900 text-white flex flex-col gap-3">
+            <div class="flex justify-between items-center">
+                <h1 class="text-lg font-black tracking-wide">🤍 페어 프로필 메이커</h1>
+                <button onclick="copyHTML()" class="bg-zinc-100 hover:bg-white text-zinc-900 text-xs font-bold py-2 px-3 rounded-lg transition-colors shadow-sm">코드 복사</button>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="saveAsHTML()" class="flex-1 bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-bold py-2 rounded-lg transition-colors shadow-sm">💾 HTML 저장</button>
+                <button onclick="openInNewWindow()" class="flex-1 bg-zinc-600 hover:bg-zinc-500 text-white text-xs font-bold py-2 rounded-lg transition-colors shadow-sm">🌐 새 창 열기 (캡처용)</button>
+            </div>
+            <div class="flex gap-2 pt-2 border-t border-zinc-700/50">
+                <button onclick="saveData()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold py-2 rounded-lg transition-colors border border-zinc-700 shadow-sm">📥 데이터 백업</button>
+                <button onclick="document.getElementById('load_data_file').click()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-bold py-2 rounded-lg transition-colors border border-zinc-700 shadow-sm">📤 데이터 복구</button>
+                <input type="file" id="load_data_file" accept=".json" class="hidden" onchange="loadData(event)">
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-6 pb-32 md:pb-6" id="form-container">
+            <p class="text-xs text-zinc-400 mb-4 font-semibold tracking-tight">※ 입력창 클릭 시 우측 화면이 해당 캐릭터로 자동 전환됩니다.</p>
+
+            <!-- 1. 메인 설정 -->
+            <div class="section-title mt-0">1. 메인 & 테마 설정</div>
+            <p class="text-[11px] text-zinc-500 mb-3">※ 테마 컬러는 상세 프로필의 <b>명대사 세로 막대기 및 포인트 컬러</b>에 적용됩니다.</p>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="input-group mb-0"><label>캐릭터 1 테마 컬러</label><input type="color" id="c1_color" value="#0f172a" class="h-10 p-1 cursor-pointer w-full rounded-md border-zinc-200" onfocus="switchPreviewView('view-char1')"></div>
+                <div class="input-group mb-0"><label>캐릭터 2 테마 컬러</label><input type="color" id="c2_color" value="#475569" class="h-10 p-1 cursor-pointer w-full rounded-md border-zinc-200" onfocus="switchPreviewView('view-char2')"></div>
+            </div>
+            <div class="input-group"><label>상단 아카이브 텍스트</label><input type="text" id="m_archive" value="Pair Archive" onfocus="switchPreviewView('view-main')"></div>
+            <div class="input-group"><label>메인 제목</label><input type="text" id="m_title" value="메인 제목을 입력하세요" onfocus="switchPreviewView('view-main')"></div>
+            <div class="input-group"><label>메인 부제목</label><input type="text" id="m_sub" value="부제목을 입력하세요" onfocus="switchPreviewView('view-main')"></div>
+
+
+            <!-- ==========================================
+                 캐릭터 1 설정
+            =========================================== -->
+            <div class="section-title">2. 캐릭터 1 (왼쪽)</div>
+            
+            <div class="sub-title mt-0">기본 정보</div>
+            <div class="input-group"><label>이름</label><input type="text" id="c1_name" value="캐릭터 1"></div>
+            <div class="input-group"><label>영문 이름</label><input type="text" id="c1_eng" value="Character 1" onfocus="switchPreviewView('view-char1')"></div>
+            <div class="input-group"><label>직업 뱃지 (짧게)</label><input type="text" id="c1_badge" value="직업 / 소속"></div>
+            
+            <div class="sub-title">이미지 (비워두면 회색으로 채워집니다)</div>
+            <div class="input-group">
+                <label>메인 카드 이미지</label>
+                <div class="flex gap-2">
+                    <input type="text" id="c1_img_main" value="" placeholder="URL 입력" class="flex-1" oninput="this.removeAttribute('data-base64'); debouncedUpdate();" onfocus="switchPreviewView('view-main')">
+                    <input type="file" id="f_c1_img_main" accept="image/*" class="hidden" onchange="handleFile(event, 'c1_img_main')">
+                    <button type="button" onclick="document.getElementById('f_c1_img_main').click()" class="btn-outline shrink-0">첨부</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>상세 프로필 배경 이미지</label>
+                <div class="flex gap-2">
+                    <input type="text" id="c1_img_detail" value="" placeholder="URL 입력" class="flex-1" oninput="this.removeAttribute('data-base64'); debouncedUpdate();" onfocus="switchPreviewView('view-char1')">
+                    <input type="file" id="f_c1_img_detail" accept="image/*" class="hidden" onchange="handleFile(event, 'c1_img_detail')">
+                    <button type="button" onclick="document.getElementById('f_c1_img_detail').click()" class="btn-outline shrink-0">첨부</button>
+                </div>
+            </div>
+            <div class="input-group"><label>메인 카드 한 줄 설명</label><textarea id="c1_short" onfocus="switchPreviewView('view-main')">메인 카드에 표시될 한 줄 설명을 입력하세요.</textarea></div>
+
+            <div class="sub-title">명대사 & 프로필</div>
+            <div class="input-group"><label>명대사 (원문)</label><textarea id="c1_quote1" onfocus="switchPreviewView('view-char1')">"이곳에 캐릭터의 명대사나 상징적인 문구를 입력하세요."</textarea></div>
+            <div class="input-group"><label>명대사 (해석)</label><input type="text" id="c1_quote2" value="명대사의 해석이나 부가 설명을 입력하세요." onfocus="switchPreviewView('view-char1')"></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="input-group"><label>나이</label><input type="text" id="c1_p_age" value="나이" onfocus="switchPreviewView('view-char1')"></div>
+                <div class="input-group"><label>신장</label><input type="text" id="c1_p_height" value="신장" onfocus="switchPreviewView('view-char1')"></div>
+                <div class="input-group"><label>생일</label><input type="text" id="c1_p_birth" value="생일" onfocus="switchPreviewView('view-char1')"></div>
+                <div class="input-group"><label>직업</label><input type="text" id="c1_p_job" value="직업" onfocus="switchPreviewView('view-char1')"></div>
+            </div>
+
+            <!-- 캐릭터 1 동적 블럭 에디터 -->
+            <div class="sub-title mt-8 border-l-4 border-zinc-800 pl-2">
+                추가 섹션 블럭 (자유롭게 추가/삭제 가능)
+            </div>
+            <div class="flex flex-wrap gap-1 mb-4">
+                <button type="button" onclick="addBlock('char1', 'theme')" class="btn-outline text-[10px] py-1">+ 테마곡</button>
+                <button type="button" onclick="addBlock('char1', 'preferences')" class="btn-outline text-[10px] py-1">+ 호/불호</button>
+                <button type="button" onclick="addBlock('char1', 'tmi')" class="btn-outline text-[10px] py-1">+ TMI</button>
+                <button type="button" onclick="addBlock('char1', 'detail')" class="btn-outline text-[10px] py-1">+ 상세 설명</button>
+                <button type="button" onclick="addBlock('char1', 'comment')" class="btn-outline text-[10px] py-1">+ 코멘트</button>
+            </div>
+            <div id="char1_blocks_container"></div>
+
+
+            <!-- ==========================================
+                 캐릭터 2 설정
+            =========================================== -->
+            <div class="section-title mt-12">3. 캐릭터 2 (오른쪽)</div>
+            
+            <div class="sub-title mt-0">기본 정보</div>
+            <div class="input-group"><label>이름</label><input type="text" id="c2_name" value="캐릭터 2"></div>
+            <div class="input-group"><label>영문 이름</label><input type="text" id="c2_eng" value="Character 2" onfocus="switchPreviewView('view-char2')"></div>
+            <div class="input-group"><label>직업 뱃지 (짧게)</label><input type="text" id="c2_badge" value="직업 / 소속"></div>
+            
+            <div class="sub-title">이미지 (비워두면 회색으로 채워집니다)</div>
+            <div class="input-group">
+                <label>메인 카드 이미지</label>
+                <div class="flex gap-2">
+                    <input type="text" id="c2_img_main" value="" placeholder="URL 입력" class="flex-1" oninput="this.removeAttribute('data-base64'); debouncedUpdate();" onfocus="switchPreviewView('view-main')">
+                    <input type="file" id="f_c2_img_main" accept="image/*" class="hidden" onchange="handleFile(event, 'c2_img_main')">
+                    <button type="button" onclick="document.getElementById('f_c2_img_main').click()" class="btn-outline shrink-0">첨부</button>
+                </div>
+            </div>
+            <div class="input-group">
+                <label>상세 프로필 배경 이미지</label>
+                <div class="flex gap-2">
+                    <input type="text" id="c2_img_detail" value="" placeholder="URL 입력" class="flex-1" oninput="this.removeAttribute('data-base64'); debouncedUpdate();" onfocus="switchPreviewView('view-char2')">
+                    <input type="file" id="f_c2_img_detail" accept="image/*" class="hidden" onchange="handleFile(event, 'c2_img_detail')">
+                    <button type="button" onclick="document.getElementById('f_c2_img_detail').click()" class="btn-outline shrink-0">첨부</button>
+                </div>
+            </div>
+            <div class="input-group"><label>메인 카드 한 줄 설명</label><textarea id="c2_short" onfocus="switchPreviewView('view-main')">메인 카드에 표시될 한 줄 설명을 입력하세요.</textarea></div>
+
+            <div class="sub-title">명대사 & 프로필</div>
+            <div class="input-group"><label>명대사 (원문)</label><textarea id="c2_quote1" onfocus="switchPreviewView('view-char2')">"이곳에 캐릭터의 명대사나 상징적인 문구를 입력하세요."</textarea></div>
+            <div class="input-group"><label>명대사 (해석)</label><input type="text" id="c2_quote2" value="명대사의 해석이나 부가 설명을 입력하세요." onfocus="switchPreviewView('view-char2')"></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="input-group"><label>나이</label><input type="text" id="c2_p_age" value="나이" onfocus="switchPreviewView('view-char2')"></div>
+                <div class="input-group"><label>신장</label><input type="text" id="c2_p_height" value="신장" onfocus="switchPreviewView('view-char2')"></div>
+                <div class="input-group"><label>생일</label><input type="text" id="c2_p_birth" value="생일" onfocus="switchPreviewView('view-char2')"></div>
+                <div class="input-group"><label>직업</label><input type="text" id="c2_p_job" value="직업" onfocus="switchPreviewView('view-char2')"></div>
+            </div>
+
+            <!-- 캐릭터 2 동적 블럭 에디터 -->
+            <div class="sub-title mt-8 border-l-4 border-zinc-800 pl-2">
+                추가 섹션 블럭 (자유롭게 추가/삭제 가능)
+            </div>
+            <div class="flex flex-wrap gap-1 mb-4">
+                <button type="button" onclick="addBlock('char2', 'theme')" class="btn-outline text-[10px] py-1">+ 테마곡</button>
+                <button type="button" onclick="addBlock('char2', 'preferences')" class="btn-outline text-[10px] py-1">+ 호/불호</button>
+                <button type="button" onclick="addBlock('char2', 'tmi')" class="btn-outline text-[10px] py-1">+ TMI</button>
+                <button type="button" onclick="addBlock('char2', 'detail')" class="btn-outline text-[10px] py-1">+ 상세 설명</button>
+                <button type="button" onclick="addBlock('char2', 'comment')" class="btn-outline text-[10px] py-1">+ 코멘트</button>
+            </div>
+            <div id="char2_blocks_container"></div>
+
+            <div class="h-32"></div>
+        </div>
+    </aside>
+
+    <!-- 오른쪽: 실시간 미리보기 -->
+    <main id="preview-panel" class="absolute inset-0 md:relative md:inset-auto flex-1 h-full bg-zinc-200 p-4 z-20 translate-x-full md:translate-x-0 transition-transform duration-300">
+        <div class="w-full h-full rounded-2xl overflow-hidden shadow-2xl border border-zinc-300 bg-white relative">
+            <iframe id="preview" class="w-full h-full border-none absolute inset-0"></iframe>
+        </div>
+    </main>
+
+    <!-- 모바일 토글 -->
+    <button id="mobile-toggle" class="md:hidden fixed bottom-6 right-6 bg-zinc-900 text-white px-5 py-3 rounded-full shadow-2xl font-bold z-50 flex items-center gap-2 transition-transform" onclick="toggleMobile()">
+        <span id="mobile-toggle-icon">🖤</span>
+        <span id="mobile-toggle-text">미리보기</span>
+    </button>
+
+    <!-- 공지사항 팝업 열기 버튼 -->
+    <button id="notice-btn" onclick="openNotice()" class="fixed bottom-6 left-6 bg-zinc-800 text-white w-10 h-10 rounded-full shadow-xl flex items-center justify-center text-lg z-40 transition-transform hover:scale-110" title="공지사항">
+        📢
+    </button>
+
+    <!-- 공지사항 모달 창 -->
+    <div id="notice-modal" class="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center opacity-0 pointer-events-none transition-opacity duration-300 backdrop-blur-sm px-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300" id="notice-content">
+            <div class="bg-zinc-900 text-white px-6 py-4 flex justify-between items-center">
+                <h2 class="font-bold text-lg">📢 공지사항</h2>
+                <button onclick="closeNotice()" class="text-zinc-400 hover:text-white transition-colors text-xl leading-none">&times;</button>
+            </div>
+            <div class="p-6 max-h-[65vh] overflow-y-auto text-sm text-zinc-700 space-y-5">
+                <div>
+                    <h3 class="font-bold text-zinc-900 mb-2 text-base">[이용 및 편집 관련 안내]</h3>
+                    <ul class="list-disc pl-5 space-y-1.5 opacity-90">
+                        <li><strong>최적화 환경:</strong> 본 틀은 PC 기준으로 제작되었습니다. 모바일 확인 시 환경에 따라 길이가 길어 보일 수 있으나, 모바일로 편집하더라도 PC에서는 정상적으로 깔끔하게 출력됩니다.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-zinc-900 mb-2 text-base">[저장 방식 안내]</h3>
+                    <ul class="list-disc pl-5 space-y-1.5 opacity-90">
+                        <li><strong>지원 형식:</strong> HTML 코드 / HTML 파일 / 이미지</li>
+                        <li><strong>데이터 백업/복구:</strong> 작성 중인 데이터를 파일(.json)로 백업하여 저장해 두었다가 나중에 다시 불러올 수 있습니다.</li>
+                        <li><strong>이미지 저장 시 주의:</strong> 프로필 내용이 길어지면 세로 캡처 길이가 함께 늘어납니다. 불필요한 블럭(TMI, 코멘트 등)을 삭제하여 분량을 조절하시면 자동으로 깔끔한 비율에 맞춰 저장됩니다.</li>
+                        <li><strong>웹 페이지 구현:</strong> 타인에게 링크 형태로 공유하고 싶으신 경우, HTML 코드/파일을 다운로드하여 깃허브(GitHub) 등 웹사이트 생성 서비스에 코드를 삽입하여 사용해 주세요.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-zinc-900 mb-2 text-base">[문의 및 피드백]</h3>
+                    <ul class="list-disc pl-5 space-y-1.5 opacity-90">
+                        <li>기타 오류 제보 : 트위터 @yuuhatsukoi</li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="font-bold text-zinc-900 mb-2 text-base">[이미지 비율 비교]</h3>
+                    
+                    <!-- 이미지 원본 비율 보장 코드 -->
+                    <div class="flex gap-2 mt-2 items-start">
+                        <!-- 이미지 링크 1 -->
+                        <div class="flex-1 bg-zinc-100 rounded overflow-hidden shadow-sm">
+                            <img src="https://imgur.com/PAxBIvb.png" alt="비율 1" class="w-full h-auto block">
+                        </div>
+                        <!-- 이미지 링크 2 -->
+                        <div class="flex-1 bg-zinc-100 rounded overflow-hidden shadow-sm">
+                            <img src="https://imgur.com/lrafnvs.png" alt="비율 2" class="w-full h-auto block">
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+            <div class="bg-zinc-50 px-6 py-4 border-t border-zinc-200 text-right">
+                <button onclick="closeNotice()" class="bg-zinc-800 hover:bg-zinc-700 text-white px-6 py-2 rounded-lg font-bold text-sm transition-colors shadow-sm">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 알림창 -->
+    <div id="toast" class="fixed bottom-10 left-1/2 transform -translate-x-1/2 bg-zinc-900 text-white px-6 py-3 rounded-full shadow-2xl font-bold transition-all duration-300 opacity-0 pointer-events-none z-50 whitespace-nowrap"></div>
+
+    <script>
+        const EMPTY_IMG = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+
+        // 기본 입력 필드 ID (블럭 제외)
+        const inputIds = [
+            'c1_color', 'c2_color', 'm_archive', 'm_title', 'm_sub',
+            'c1_name', 'c1_eng', 'c1_badge', 'c1_img_main', 'c1_img_detail', 'c1_short', 
+            'c1_quote1', 'c1_quote2', 'c1_p_age', 'c1_p_height', 'c1_p_birth', 'c1_p_job',
+            'c2_name', 'c2_eng', 'c2_badge', 'c2_img_main', 'c2_img_detail', 'c2_short', 
+            'c2_quote1', 'c2_quote2', 'c2_p_age', 'c2_p_height', 'c2_p_birth', 'c2_p_job'
+        ];
+
+        // 동적 블럭 데이터 (테마곡, 호불호, TMI, 디테일, 코멘트 전부 포함)
+        let blocks = {
+            char1: [
+                { type: 'theme', title: 'Theme Track', cover: '', song: '테마곡 제목', artist: '아티스트' },
+                { type: 'preferences', title: 'Preferences', likes: ['좋아하는 것 1', '좋아하는 것 2'], dislikes: ['싫어하는 것 1', '싫어하는 것 2'] },
+                { type: 'tmi', title: 'T.M.I', items: [{t: '💡 TMI 1', c: '첫 번째 TMI를 입력하세요.'}, {t: '💡 TMI 2', c: '두 번째 TMI를 입력하세요.'}] },
+                { type: 'detail', title: 'Detail', content: '이곳에 캐릭터의 상세 설정, 성격, 서사 등을 자세히 입력하세요.', tags: ['#태그1', '#태그2'] },
+                { type: 'comment', title: "Partner's Comment", content: '상대방이 이 캐릭터에 대해 남기는 코멘트를 입력하세요.' }
+            ],
+            char2: [
+                { type: 'theme', title: 'Theme Track', cover: '', song: '테마곡 제목', artist: '아티스트' },
+                { type: 'preferences', title: 'Preferences', likes: ['좋아하는 것 1', '좋아하는 것 2'], dislikes: ['싫어하는 것 1', '싫어하는 것 2'] },
+                { type: 'tmi', title: 'T.M.I', items: [{t: '💡 TMI 1', c: '첫 번째 TMI를 입력하세요.'}, {t: '💡 TMI 2', c: '두 번째 TMI를 입력하세요.'}] },
+                { type: 'detail', title: 'Detail', content: '이곳에 캐릭터의 상세 설정, 성격, 서사 등을 자세히 입력하세요.', tags: ['#태그1', '#태그2'] },
+                { type: 'comment', title: "Partner's Comment", content: '상대방이 이 캐릭터에 대해 남기는 코멘트를 입력하세요.' }
+            ]
+        };
+
+        const escapeHTML = str => (str || '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        // 블럭 에디터 렌더링
+        function renderBlocksEditor(charId) {
+            const container = document.getElementById(`${charId}_blocks_container`);
+            let html = '';
+            blocks[charId].forEach((b, bIdx) => {
+                html += `<div class="dynamic-list-box mb-4 border-l-4 border-zinc-400">`;
+                
+                // 블럭 헤더 (제목 및 컨트롤)
+                html += `
+                    <div class="flex justify-between items-center mb-3">
+                        <input type="text" value="${escapeHTML(b.title)}" oninput="blocks['${charId}'][${bIdx}].title=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="font-bold text-sm bg-transparent border-b border-zinc-300 outline-none w-1/2">
+                        <div class="flex gap-1">
+                            <button type="button" onclick="moveBlock('${charId}', ${bIdx}, -1)" class="bg-zinc-200 hover:bg-zinc-300 px-2 py-1 rounded text-[10px]">▲</button>
+                            <button type="button" onclick="moveBlock('${charId}', ${bIdx}, 1)" class="bg-zinc-200 hover:bg-zinc-300 px-2 py-1 rounded text-[10px]">▼</button>
+                            <button type="button" onclick="removeBlock('${charId}', ${bIdx})" class="bg-red-50 hover:bg-red-100 text-red-500 px-2 py-1 rounded text-[10px] font-bold">삭제</button>
+                        </div>
+                    </div>
+                `;
+
+                // 블럭 타입별 에디터 UI
+                if (b.type === 'theme') {
+                    html += `
+                        <div class="input-group mb-2">
+                            <label>앨범 커버 이미지 URL</label>
+                            <input type="text" value="${escapeHTML(b.cover)}" placeholder="URL 입력" oninput="blocks['${charId}'][${bIdx}].cover=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')">
+                        </div>
+                        <div class="flex gap-2">
+                            <div class="input-group mb-0 flex-1"><label>곡 제목</label><input type="text" value="${escapeHTML(b.song)}" oninput="blocks['${charId}'][${bIdx}].song=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')"></div>
+                            <div class="input-group mb-0 flex-1"><label>아티스트</label><input type="text" value="${escapeHTML(b.artist)}" oninput="blocks['${charId}'][${bIdx}].artist=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')"></div>
+                        </div>
+                    `;
+                } else if (b.type === 'preferences') {
+                    // Likes
+                    html += `<div class="mb-3"><div class="flex justify-between items-center mb-1"><label class="text-xs font-bold text-zinc-500">Likes</label><button type="button" onclick="addPref('${charId}', ${bIdx}, 'likes')" class="text-[10px] bg-zinc-200 px-2 py-0.5 rounded">+ 추가</button></div>`;
+                    b.likes.forEach((item, iIdx) => {
+                        html += `<div class="flex gap-1 mb-1"><input type="text" value="${escapeHTML(item)}" oninput="blocks['${charId}'][${bIdx}].likes[${iIdx}]=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="flex-1 px-2 py-1.5 border border-zinc-200 rounded text-xs outline-none"><button type="button" onclick="removePref('${charId}', ${bIdx}, 'likes', ${iIdx})" class="text-red-500 px-2 font-bold text-xs">X</button></div>`;
+                    });
+                    html += `</div>`;
+                    // Dislikes
+                    html += `<div class="mb-1"><div class="flex justify-between items-center mb-1"><label class="text-xs font-bold text-zinc-500">Dislikes</label><button type="button" onclick="addPref('${charId}', ${bIdx}, 'dislikes')" class="text-[10px] bg-zinc-200 px-2 py-0.5 rounded">+ 추가</button></div>`;
+                    b.dislikes.forEach((item, iIdx) => {
+                        html += `<div class="flex gap-1 mb-1"><input type="text" value="${escapeHTML(item)}" oninput="blocks['${charId}'][${bIdx}].dislikes[${iIdx}]=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="flex-1 px-2 py-1.5 border border-zinc-200 rounded text-xs outline-none"><button type="button" onclick="removePref('${charId}', ${bIdx}, 'dislikes', ${iIdx})" class="text-red-500 px-2 font-bold text-xs">X</button></div>`;
+                    });
+                    html += `</div>`;
+                } else if (b.type === 'tmi') {
+                    b.items.forEach((item, iIdx) => {
+                        html += `<div class="flex gap-1 mb-1 relative">
+                            <input type="text" value="${escapeHTML(item.t)}" placeholder="제목" oninput="blocks['${charId}'][${bIdx}].items[${iIdx}].t=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="w-1/3 px-2 py-1.5 border border-zinc-200 rounded text-xs font-bold outline-none">
+                            <input type="text" value="${escapeHTML(item.c)}" placeholder="내용" oninput="blocks['${charId}'][${bIdx}].items[${iIdx}].c=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="w-2/3 px-2 py-1.5 border border-zinc-200 rounded text-xs outline-none">
+                            <button type="button" onclick="removeTmi('${charId}', ${bIdx}, ${iIdx})" class="text-red-500 px-2 font-bold text-xs">X</button>
+                        </div>`;
+                    });
+                    html += `<button type="button" onclick="addTmi('${charId}', ${bIdx})" class="mt-2 text-[10px] bg-zinc-200 hover:bg-zinc-300 px-2 py-1 rounded font-bold">+ TMI 항목 추가</button>`;
+                } else if (b.type === 'detail') {
+                    html += `<textarea oninput="blocks['${charId}'][${bIdx}].content=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="w-full p-2 border border-zinc-200 rounded text-xs outline-none mb-2 min-h-[60px] resize-y">${escapeHTML(b.content)}</textarea>`;
+                    html += `<div class="flex flex-wrap gap-1 items-center">`;
+                    b.tags.forEach((tag, tIdx) => {
+                        html += `<div class="flex items-center bg-white border border-zinc-200 rounded px-1"><input type="text" value="${escapeHTML(tag)}" oninput="blocks['${charId}'][${bIdx}].tags[${tIdx}]=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="w-16 text-xs outline-none bg-transparent py-1"><button type="button" onclick="removeTag('${charId}', ${bIdx}, ${tIdx})" class="text-red-400 text-[10px] px-1 font-bold">X</button></div>`;
+                    });
+                    html += `<button type="button" onclick="addTag('${charId}', ${bIdx})" class="text-[10px] bg-zinc-200 hover:bg-zinc-300 px-2 py-1 rounded font-bold">+ 태그 추가</button></div>`;
+                } else if (b.type === 'comment') {
+                    html += `<textarea oninput="blocks['${charId}'][${bIdx}].content=this.value; debouncedUpdate()" onfocus="switchPreviewView('view-${charId}')" class="w-full p-2 border border-zinc-200 rounded text-xs outline-none min-h-[60px] resize-y">${escapeHTML(b.content)}</textarea>`;
+                }
+                
+                html += `</div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        // 블럭 조작 함수
+        function addBlock(charId, type) {
+            if (type === 'theme') blocks[charId].push({ type: 'theme', title: 'Theme Track', cover: '', song: '새 테마곡', artist: '아티스트' });
+            else if (type === 'preferences') blocks[charId].push({ type: 'preferences', title: 'Preferences', likes: ['좋아하는 것'], dislikes: ['싫어하는 것'] });
+            else if (type === 'tmi') blocks[charId].push({ type: 'tmi', title: 'T.M.I', items: [{t: '💡 제목', c: '내용'}] });
+            else if (type === 'detail') blocks[charId].push({ type: 'detail', title: 'Detail', content: '내용을 입력하세요.', tags: ['#태그'] });
+            else if (type === 'comment') blocks[charId].push({ type: 'comment', title: "Partner's Comment", content: '코멘트 내용' });
+            renderBlocksEditor(charId); debouncedUpdate();
+        }
+        function removeBlock(charId, bIdx) { blocks[charId].splice(bIdx, 1); renderBlocksEditor(charId); debouncedUpdate(); }
+        function moveBlock(charId, bIdx, dir) {
+            if (bIdx + dir < 0 || bIdx + dir >= blocks[charId].length) return;
+            const temp = blocks[charId][bIdx];
+            blocks[charId][bIdx] = blocks[charId][bIdx + dir];
+            blocks[charId][bIdx + dir] = temp;
+            renderBlocksEditor(charId); debouncedUpdate();
+        }
+
+        // 블럭 내부 항목 조작 함수
+        function addPref(charId, bIdx, listName) { blocks[charId][bIdx][listName].push('새 항목'); renderBlocksEditor(charId); debouncedUpdate(); }
+        function removePref(charId, bIdx, listName, iIdx) { blocks[charId][bIdx][listName].splice(iIdx, 1); renderBlocksEditor(charId); debouncedUpdate(); }
+        function addTmi(charId, bIdx) { blocks[charId][bIdx].items.push({t: '💡 제목', c: '내용'}); renderBlocksEditor(charId); debouncedUpdate(); }
+        function removeTmi(charId, bIdx, iIdx) { blocks[charId][bIdx].items.splice(iIdx, 1); renderBlocksEditor(charId); debouncedUpdate(); }
+        function addTag(charId, bIdx) { blocks[charId][bIdx].tags.push('#태그'); renderBlocksEditor(charId); debouncedUpdate(); }
+        function removeTag(charId, bIdx, tIdx) { blocks[charId][bIdx].tags.splice(tIdx, 1); renderBlocksEditor(charId); debouncedUpdate(); }
+
+        function val(id) { const el = document.getElementById(id); return el ? (el.dataset.base64 || el.value) : ''; }
+        function htmlVal(id) { return val(id).replace(/\n/g, '<br>'); }
+
+        function handleFile(event, targetId) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const targetInput = document.getElementById(targetId);
+                    targetInput.dataset.base64 = e.target.result;
+                    targetInput.value = `[첨부됨] ${file.name}`;
+                    if (!isInitialLoad) debouncedUpdate();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function switchPreviewView(viewId) {
+            const iframe = document.getElementById('preview');
+            if(iframe && iframe.contentWindow && iframe.contentWindow.switchView) {
+                iframe.contentWindow.switchView(viewId);
+            }
+        }
+
+        function saveData() {
+            const data = { inputs: {}, blocks: blocks };
+            inputIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) data.inputs[id] = { value: el.value, base64: el.dataset.base64 || '' };
+            });
+            const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.download = 'pair_profile_backup.json';
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            showToast('📥 백업 파일이 저장되었습니다!');
+        }
+
+        function loadData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.inputs) {
+                        inputIds.forEach(id => {
+                            const el = document.getElementById(id);
+                            if (el && data.inputs[id] !== undefined) {
+                                el.value = data.inputs[id].value || '';
+                                if (data.inputs[id].base64) el.dataset.base64 = data.inputs[id].base64;
+                                else el.removeAttribute('data-base64');
+                            }
+                        });
+                    }
+                    if (data.blocks) blocks = data.blocks;
+                    renderBlocksEditor('char1');
+                    renderBlocksEditor('char2');
+                    debouncedUpdate();
+                    showToast('📤 데이터를 성공적으로 불러왔습니다!');
+                } catch (err) { alert('잘못된 백업 파일입니다.'); }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // 공지사항 팝업 기능
+        function openNotice() {
+            const modal = document.getElementById('notice-modal');
+            const content = document.getElementById('notice-content');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+        }
+
+        function closeNotice() {
+            const modal = document.getElementById('notice-modal');
+            const content = document.getElementById('notice-content');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+        }
+
+        // 미리보기 화면용 동적 블럭 HTML 생성
+        function getBlocksPreviewHTML(charId) {
+            const themeColor = charId === 'char1' ? 'var(--c1)' : 'var(--c2)';
+            const partnerName = charId === 'char1' ? val('c2_name') : val('c1_name');
+            const partnerColor = charId === 'char1' ? 'var(--c2)' : 'var(--c1)';
+            
+            return blocks[charId].map((b, bIdx) => {
+                if (b.type === 'theme') {
+                    return `
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">${escapeHTML(b.title)}</h3>
+                        <div class="music-player flex items-center gap-4 bg-gray-50 p-2 pr-6 rounded-full border border-gray-200 w-max max-w-full cursor-pointer hover:bg-gray-100 transition-colors shadow-sm" onclick="this.classList.toggle('playing')">
+                            <div class="w-12 h-12 rounded-full overflow-hidden shrink-0 bg-gray-200">
+                                <img src="${escapeHTML(b.cover) || EMPTY_IMG}" class="w-full h-full object-cover">
+                            </div>
+                            <div class="flex flex-col mr-2">
+                                <span class="text-sm font-bold text-gray-800">${escapeHTML(b.song)}</span>
+                                <span class="text-xs text-gray-500">${escapeHTML(b.artist)}</span>
+                            </div>
+                            <div style="color: ${themeColor};">
+                                <svg class="w-6 h-6 play-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                                <svg class="w-6 h-6 pause-icon" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                            </div>
+                            <div class="flex items-end gap-1 h-4 ml-2">
+                                <div class="w-1 h-1 rounded-full eq-bar" style="background-color: ${themeColor}; opacity: 0.6;"></div>
+                                <div class="w-1 h-1 rounded-full eq-bar" style="background-color: ${themeColor}; opacity: 0.8;"></div>
+                                <div class="w-1 h-1 rounded-full eq-bar" style="background-color: ${themeColor}; opacity: 0.6;"></div>
+                                <div class="w-1 h-1 rounded-full eq-bar" style="background-color: ${themeColor}; opacity: 0.4;"></div>
+                            </div>
+                        </div>
+                    </div>`;
+                } else if (b.type === 'preferences') {
+                    const likesHtml = b.likes.map(item => `<li>• ${escapeHTML(item)}</li>`).join('');
+                    const dislikesHtml = b.dislikes.map(item => `<li>• ${escapeHTML(item)}</li>`).join('');
+                    return `
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">${escapeHTML(b.title)}</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="bg-gray-50 p-6 rounded-2xl border border-gray-100">
+                                <span class="text-xs font-bold uppercase mb-4 block" style="color: ${themeColor};">Likes</span>
+                                <ul class="text-sm text-gray-600 space-y-3">${likesHtml}</ul>
+                            </div>
+                            <div class="bg-gray-50 p-6 rounded-2xl border border-gray-100">
+                                <span class="text-xs font-bold text-gray-400 uppercase mb-4 block">Dislikes</span>
+                                <ul class="text-sm text-gray-600 space-y-3">${dislikesHtml}</ul>
+                            </div>
+                        </div>
+                    </div>`;
+                } else if (b.type === 'tmi') {
+                    const itemsHtml = b.items.map(item => `
+                        <div class="bg-gray-50 p-5 rounded-2xl border border-gray-200">
+                            <span class="text-xs font-bold block mb-2" style="color: ${themeColor};">${escapeHTML(item.t)}</span>
+                            <p class="text-sm text-gray-600">${escapeHTML(item.c)}</p>
+                        </div>
+                    `).join('');
+                    return `
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">${escapeHTML(b.title)}</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">${itemsHtml}</div>
+                    </div>`;
+                } else if (b.type === 'detail') {
+                    const tagsHtml = b.tags.map(tag => `<span class="px-4 py-2 bg-gray-100 rounded-full text-xs font-bold" style="color: ${themeColor};">${escapeHTML(tag)}</span>`).join('');
+                    return `
+                    <div>
+                        <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">${escapeHTML(b.title)}</h3>
+                        <p class="text-gray-600 text-base leading-relaxed mb-6">${escapeHTML(b.content).replace(/\n/g, '<br>')}</p>
+                        <div class="flex flex-wrap gap-2">${tagsHtml}</div>
+                    </div>`;
+                } else if (b.type === 'comment') {
+                    return `
+                    <div class="pt-4 border-t border-gray-200">
+                        <button onclick="toggleComment('comment-${charId}-${bIdx}', 'icon-${charId}-${bIdx}')" class="w-full flex items-center justify-between text-left group">
+                            <span class="text-sm font-bold text-gray-400 tracking-widest uppercase transition-colors group-hover:text-gray-800">${escapeHTML(b.title)}</span>
+                            <svg id="icon-${charId}-${bIdx}" class="w-6 h-6 text-gray-300 transition-transform duration-300 group-hover:text-gray-800" style="transform: rotate(180deg);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </button>
+                        <div id="comment-${charId}-${bIdx}" class="expand-content active">
+                            <div class="expand-inner">
+                                <div class="mt-6 bg-gray-50 rounded-2xl p-8 border-l-4 shadow-sm" style="border-color: ${partnerColor};">
+                                    <p class="text-gray-700 text-base font-medium leading-relaxed italic">${escapeHTML(b.content).replace(/\n/g, '<br>')}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                }
+            }).join('');
+        }
+
+        // 전체 HTML 코드 제너레이터 (새 창용 캡처 스크립트 포함)
+        function generateCode() {
+            const c1_img_main = val('c1_img_main') || EMPTY_IMG;
+            const c1_img_detail = val('c1_img_detail') || EMPTY_IMG;
+            const c2_img_main = val('c2_img_main') || EMPTY_IMG;
+            const c2_img_detail = val('c2_img_detail') || EMPTY_IMG;
+
+            return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>페어 프로필 아카이브</title>
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.11/html-to-image.min.js"><\/script>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+    <style>
+        :root { --c1: ${val('c1_color')}; --c2: ${val('c2_color')}; }
+        body { background-color: #f8fafc; font-family: '"Pretendard Variable"', Pretendard, sans-serif; }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 10px; transition: background 0.3s; }
+        .custom-scroll:hover::-webkit-scrollbar-thumb { background: #cbd5e1; }
+
+        .expand-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.4s ease-out; }
+        .expand-content.active { grid-template-rows: 1fr; }
+        .expand-inner { overflow: hidden; }
+
+        @keyframes eqPlay { 0%, 100% { height: 4px; } 50% { height: 16px; } }
+        .music-player.playing .eq-bar { animation: eqPlay 1s ease-in-out infinite; }
+        .music-player.playing .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+        .music-player.playing .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+        .music-player.playing .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+        .music-player.playing .play-icon { display: none; }
+        .music-player.playing .pause-icon { display: block; }
+        .music-player:not(.playing) .play-icon { display: block; }
+        .music-player:not(.playing) .pause-icon { display: none; }
+    </style>
+</head>
+<body class="text-gray-800 antialiased h-screen w-screen relative overflow-hidden">
+
+    <!-- [1] 메인 화면 -->
+    <div id="view-main" class="view-section absolute inset-0 flex flex-col items-center justify-center transition-all duration-700 opacity-100 z-10 bg-gray-50">
+        <div class="text-center mb-12">
+            <span id="out_m_archive" class="text-xs font-bold tracking-[0.4em] text-gray-400 block mb-3 uppercase">${val('m_archive')}</span>
+            <h1 id="out_m_title" class="text-5xl font-light text-gray-800 tracking-tight">${val('m_title')}</h1>
+            <p id="out_m_sub" class="mt-4 text-sm text-gray-500 font-light tracking-widest">${val('m_sub')}</p>
+        </div>
+        <div class="flex flex-col md:flex-row justify-center items-center gap-8 md:gap-16 relative w-full max-w-6xl px-6">
+            
+            <!-- 캐릭터 1 카드 -->
+            <div onclick="switchView('view-char1')" class="group relative w-full md:w-[380px] h-[540px] rounded-3xl overflow-hidden cursor-pointer shadow-md hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 bg-gray-200">
+                <img id="out_c1_img_main" src="${c1_img_main}" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                <div class="absolute inset-0 bg-gradient-to-t from-gray-900/95 via-gray-900/40 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
+                <div class="absolute bottom-0 left-0 w-full p-8 text-white transform transition-transform duration-500">
+                    <span id="out_c1_badge_main" class="px-3 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-[11px] font-bold tracking-widest text-white mb-4 inline-block">${val('c1_badge')}</span>
+                    <h2 id="out_c1_name_main" class="text-4xl font-bold mb-3">${val('c1_name')}</h2>
+                    <p id="out_c1_short" class="text-sm font-light text-gray-200 line-clamp-2 leading-relaxed">${htmlVal('c1_short')}</p>
+                </div>
+            </div>
+
+            <!-- 캐릭터 2 카드 -->
+            <div onclick="switchView('view-char2')" class="group relative w-full md:w-[380px] h-[540px] rounded-3xl overflow-hidden cursor-pointer shadow-md hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 bg-gray-200">
+                <img id="out_c2_img_main" src="${c2_img_main}" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                <div class="absolute inset-0 bg-gradient-to-t from-gray-900/95 via-gray-900/40 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-500"></div>
+                <div class="absolute bottom-0 left-0 w-full p-8 text-white transform transition-transform duration-500">
+                    <span id="out_c2_badge_main" class="px-3 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-[11px] font-bold tracking-widest text-white mb-4 inline-block">${val('c2_badge')}</span>
+                    <h2 id="out_c2_name_main" class="text-4xl font-bold mb-3">${val('c2_name')}</h2>
+                    <p id="out_c2_short" class="text-sm font-light text-gray-200 line-clamp-2 leading-relaxed">${htmlVal('c2_short')}</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- [2] 캐릭터 1 상세 화면 -->
+    <div id="view-char1" class="view-section hidden absolute inset-0 flex-col md:flex-row opacity-0 transition-opacity duration-700 z-0 bg-white">
+        <div class="w-full md:w-[45%] h-[40vh] md:h-full relative shrink-0 bg-gray-200">
+            <img id="out_c1_img_detail" src="${c1_img_detail}" class="absolute inset-0 w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-gray-900/20 to-transparent"></div>
+            <div class="absolute bottom-0 left-0 w-full p-10 md:p-16 text-white">
+                <span id="out_c1_badge_detail" class="px-3 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold tracking-widest mb-4 inline-block">${val('c1_badge')}</span>
+                <h2 id="out_c1_name_detail" class="text-5xl md:text-6xl font-bold mb-2 tracking-tight">${val('c1_name')}</h2>
+                <p id="out_c1_eng" class="text-lg md:text-xl font-light text-gray-300">${val('c1_eng')}</p>
+            </div>
+        </div>
+        <div class="w-full md:w-[55%] h-[60vh] md:h-full overflow-y-auto custom-scroll relative bg-white px-8 py-10 md:px-20 md:py-16">
+            <button onclick="switchView('view-main')" class="back-btn mb-12 flex items-center justify-center w-11 h-11 bg-gray-50 text-gray-400 hover:text-gray-800 hover:bg-gray-200 rounded-full transition-all duration-300 hover:-translate-x-1 shadow-sm border border-gray-100">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            </button>
+
+            <div class="border-l-4 pl-6 mb-16" style="border-color: var(--c1);">
+                <p id="out_c1_quote1" class="text-2xl font-light text-gray-800 leading-relaxed">${htmlVal('c1_quote1')}</p>
+                <p id="out_c1_quote2" class="mt-3 text-sm text-gray-400 font-light">${val('c1_quote2')}</p>
+            </div>
+
+            <div class="space-y-16">
+                <div>
+                    <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">Profile</h3>
+                    <div class="grid grid-cols-2 gap-y-6 gap-x-10 text-sm">
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">나이</span><span id="out_c1_p_age" class="text-gray-800 font-medium text-base">${val('c1_p_age')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">신장</span><span id="out_c1_p_height" class="text-gray-800 font-medium text-base">${val('c1_p_height')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">생일</span><span id="out_c1_p_birth" class="text-gray-800 font-medium text-base">${val('c1_p_birth')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">직업</span><span id="out_c1_p_job" class="text-gray-800 font-medium text-base">${val('c1_p_job')}</span></div>
+                    </div>
+                </div>
+
+                <!-- 동적 블럭 영역 -->
+                <div id="out_c1_blocks" class="space-y-16">
+                    ${getBlocksPreviewHTML('char1')}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [3] 캐릭터 2 상세 화면 -->
+    <div id="view-char2" class="view-section hidden absolute inset-0 flex-col md:flex-row-reverse opacity-0 transition-opacity duration-700 z-0 bg-white">
+        <div class="w-full md:w-[45%] h-[40vh] md:h-full relative shrink-0 bg-gray-200">
+            <img id="out_c2_img_detail" src="${c2_img_detail}" class="absolute inset-0 w-full h-full object-cover">
+            <div class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-gray-900/20 to-transparent"></div>
+            <div class="absolute bottom-0 left-0 md:left-auto md:right-0 w-full p-10 md:p-16 text-white md:text-right">
+                <span id="out_c2_badge_detail" class="px-3 py-1.5 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold tracking-widest mb-4 inline-block">${val('c2_badge')}</span>
+                <h2 id="out_c2_name_detail" class="text-5xl md:text-6xl font-bold mb-2 tracking-tight">${val('c2_name')}</h2>
+                <p id="out_c2_eng" class="text-lg md:text-xl font-light text-gray-300">${val('c2_eng')}</p>
+            </div>
+        </div>
+        <div class="w-full md:w-[55%] h-[60vh] md:h-full overflow-y-auto custom-scroll relative bg-white px-8 py-10 md:px-20 md:py-16">
+            <button onclick="switchView('view-main')" class="back-btn mb-12 flex items-center justify-center w-11 h-11 bg-gray-50 text-gray-400 hover:text-gray-800 hover:bg-gray-200 rounded-full transition-all duration-300 hover:-translate-x-1 shadow-sm border border-gray-100">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            </button>
+
+            <div class="border-l-4 pl-6 mb-16" style="border-color: var(--c2);">
+                <p id="out_c2_quote1" class="text-2xl font-light text-gray-800 leading-relaxed">${htmlVal('c2_quote1')}</p>
+                <p id="out_c2_quote2" class="mt-3 text-sm text-gray-400 font-light">${val('c2_quote2')}</p>
+            </div>
+
+            <div class="space-y-16">
+                <div>
+                    <h3 class="text-sm font-bold text-gray-400 tracking-widest uppercase mb-6">Profile</h3>
+                    <div class="grid grid-cols-2 gap-y-6 gap-x-10 text-sm">
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">나이</span><span id="out_c2_p_age" class="text-gray-800 font-medium text-base">${val('c2_p_age')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">신장</span><span id="out_c2_p_height" class="text-gray-800 font-medium text-base">${val('c2_p_height')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">생일</span><span id="out_c2_p_birth" class="text-gray-800 font-medium text-base">${val('c2_p_birth')}</span></div>
+                        <div class="border-b border-gray-200 pb-3"><span class="text-gray-400 font-bold block mb-1">직업</span><span id="out_c2_p_job" class="text-gray-800 font-medium text-base">${val('c2_p_job')}</span></div>
+                    </div>
+                </div>
+
+                <!-- 동적 블럭 영역 -->
+                <div id="out_c2_blocks" class="space-y-16">
+                    ${getBlocksPreviewHTML('char2')}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isAnimating = false;
+        function switchView(targetId) {
+            if (isAnimating) return;
+            const targetEl = document.getElementById(targetId);
+            const activeEl = document.querySelector('.view-section:not(.hidden)');
+            if (activeEl && activeEl.id === targetId) return;
+            isAnimating = true;
+
+            // 코멘트는 이제 모두 열려있는 걸 유지할 것이기 때문에 
+            // 창을 바꿀 때 무조건 다 닫아버리는 아래 두 줄은 주석 또는 삭제 처리합니다.
+            // document.querySelectorAll('.expand-content').forEach(el => el.classList.remove('active'));
+            // document.querySelectorAll('[id^="icon"]').forEach(icon => icon.style.transform = 'rotate(0deg)');
+            
+            document.querySelectorAll('.music-player').forEach(player => player.classList.remove('playing'));
+
+            if (activeEl) {
+                activeEl.classList.remove('opacity-100');
+                activeEl.classList.add('opacity-0');
+                setTimeout(() => {
+                    activeEl.classList.add('hidden');
+                    activeEl.classList.remove('flex');
+                    targetEl.classList.remove('hidden');
+                    targetEl.classList.add('flex');
+                    setTimeout(() => {
+                        targetEl.classList.remove('opacity-0');
+                        targetEl.classList.add('opacity-100');
+                        setTimeout(() => { isAnimating = false; }, 700);
+                    }, 50);
+                }, 700);
+            }
+        }
+
+        function toggleComment(contentId, iconId) {
+            const content = document.getElementById(contentId);
+            const icon = document.getElementById(iconId);
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                icon.style.transform = 'rotate(0deg)';
+            } else {
+                content.classList.add('active');
+                icon.style.transform = 'rotate(180deg)';
+                setTimeout(() => { content.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, 300);
+            }
+        }
+
+        // ==========================================
+        // 새 창(캡처용)에서만 나타나는 완벽 비율 이미지 저장 로직
+        // ==========================================
+        if (window.self === window.top) {
+            const captureBtn = document.createElement('button');
+            captureBtn.innerHTML = '📸 전체 화면 캡처';
+            captureBtn.style.cssText = 'position:fixed; bottom:30px; right:30px; z-index:9999; background:#18181b; color:#fff; padding:12px 24px; border-radius:30px; font-weight:bold; cursor:pointer; box-shadow:0 10px 25px rgba(0,0,0,0.2); border:none; transition:all 0.3s;';
+            captureBtn.onmouseover = () => captureBtn.style.transform = 'translateY(-2px)';
+            captureBtn.onmouseout = () => captureBtn.style.transform = 'translateY(0)';
+            document.body.appendChild(captureBtn);
+
+            captureBtn.addEventListener('click', () => {
+                const originalText = captureBtn.innerHTML;
+                captureBtn.innerHTML = '⏳ 캡처 중...';
+                captureBtn.style.pointerEvents = 'none';
+                captureBtn.style.display = 'none';
+
+                const targetView = document.querySelector('.view-section:not(.hidden)');
+                if(!targetView) return;
+
+                // 캡처 시 뒤로가기 화살표 숨기기 및 코멘트 강제 열기
+                const backBtns = document.querySelectorAll('.back-btn');
+                backBtns.forEach(btn => btn.style.display = 'none');
+                
+                const expandContents = targetView.querySelectorAll('.expand-content');
+                expandContents.forEach(content => content.classList.add('active'));
+
+                // 비율 깨짐을 방지하기 위해 높이를 스크롤 높이로 정확하게 계산
+                let targetHeight = 900;
+                const textPanel = targetView.querySelector('.custom-scroll');
+                if (textPanel) {
+                    targetHeight = Math.max(textPanel.scrollHeight, 900);
+                }
+
+                // PC 화면 표준 너비(1440px) 강제 고정 및 45:55 분할 유지 스타일 주입
+                const style = document.createElement('style');
+                style.id = 'capture-style';
+                style.innerHTML = \`
+                    html, body { width: 1440px !important; height: \${targetHeight}px !important; overflow: hidden !important; }
+                    .view-section:not(.hidden) { width: 1440px !important; height: \${targetHeight}px !important; position: relative !important; display: flex !important; align-items: stretch !important; }
+                    .view-section:not(.hidden) > div.shrink-0 { height: \${targetHeight}px !important; min-height: \${targetHeight}px !important; flex: 0 0 45% !important; max-width: 45% !important; }
+                    .view-section:not(.hidden) > div.custom-scroll { height: \${targetHeight}px !important; flex: 0 0 55% !important; max-width: 55% !important; overflow: visible !important; }
+                    ::-webkit-scrollbar { display: none !important; }
+                \`;
+                document.head.appendChild(style);
+
+                // 스타일 적용 대기 후 캡처 실행
+                setTimeout(() => {
+                    window.htmlToImage.toPng(targetView, { 
+                        pixelRatio: 2, 
+                        backgroundColor: targetView.id === 'view-main' ? '#f8fafc' : '#ffffff',
+                        style: { transform: 'none' },
+                        width: 1440,
+                        height: targetHeight
+                    })
+                    .then(dataUrl => {
+                        const link = document.createElement('a');
+                        link.download = 'pair_profile.png';
+                        link.href = dataUrl;
+                        link.click();
+                        
+                        document.head.removeChild(style);
+                        backBtns.forEach(btn => btn.style.display = '');
+                        captureBtn.innerHTML = originalText;
+                        captureBtn.style.pointerEvents = 'auto';
+                        captureBtn.style.display = 'block';
+                    }).catch(err => {
+                        document.head.removeChild(style);
+                        backBtns.forEach(btn => btn.style.display = '');
+                        captureBtn.innerHTML = originalText;
+                        captureBtn.style.pointerEvents = 'auto';
+                        captureBtn.style.display = 'block';
+                        alert("캡처 중 오류가 발생했습니다.");
+                    });
+                }, 500);
+            });
+        }
+    <\/script>
+</body>
+</html>`;
+        }
+
+        // 실시간 미리보기 업데이트
+        let isInitialLoad = true;
+        function updatePreviewDOM() {
+            const iframe = document.getElementById('preview');
+            const doc = iframe.contentDocument;
+            if (!doc) return;
+
+            doc.documentElement.style.setProperty('--c1', val('c1_color'));
+            doc.documentElement.style.setProperty('--c2', val('c2_color'));
+
+            const setTxt = (id, v) => { const el = doc.getElementById(id); if(el) el.innerText = v; };
+            const setHtml = (id, v) => { const el = doc.getElementById(id); if(el) el.innerHTML = v; };
+            const setSrc = (id, v) => { const el = doc.getElementById(id); if(el) el.src = v || EMPTY_IMG; };
+
+            // 메인
+            setTxt('out_m_archive', val('m_archive'));
+            setTxt('out_m_title', val('m_title'));
+            setTxt('out_m_sub', val('m_sub'));
+
+            // 캐릭터 1
+            setTxt('out_c1_name_main', val('c1_name'));
+            setTxt('out_c1_name_detail', val('c1_name'));
+            setTxt('out_c1_eng', val('c1_eng'));
+            setTxt('out_c1_badge_main', val('c1_badge'));
+            setTxt('out_c1_badge_detail', val('c1_badge'));
+            setSrc('out_c1_img_main', val('c1_img_main'));
+            setSrc('out_c1_img_detail', val('c1_img_detail'));
+            setHtml('out_c1_short', htmlVal('c1_short'));
+            
+            setHtml('out_c1_quote1', htmlVal('c1_quote1'));
+            setTxt('out_c1_quote2', val('c1_quote2'));
+            setTxt('out_c1_p_age', val('c1_p_age'));
+            setTxt('out_c1_p_height', val('c1_p_height'));
+            setTxt('out_c1_p_birth', val('c1_p_birth'));
+            setTxt('out_c1_p_job', val('c1_p_job'));
+            
+            // 동적 블럭 반영
+            setHtml('out_c1_blocks', getBlocksPreviewHTML('char1'));
+
+            // 캐릭터 2
+            setTxt('out_c2_name_main', val('c2_name'));
+            setTxt('out_c2_name_detail', val('c2_name'));
+            setTxt('out_c2_eng', val('c2_eng'));
+            setTxt('out_c2_badge_main', val('c2_badge'));
+            setTxt('out_c2_badge_detail', val('c2_badge'));
+            setSrc('out_c2_img_main', val('c2_img_main'));
+            setSrc('out_c2_img_detail', val('c2_img_detail'));
+            setHtml('out_c2_short', htmlVal('c2_short'));
+            
+            setHtml('out_c2_quote1', htmlVal('c2_quote1'));
+            setTxt('out_c2_quote2', val('c2_quote2'));
+            setTxt('out_c2_p_age', val('c2_p_age'));
+            setTxt('out_c2_p_height', val('c2_p_height'));
+            setTxt('out_c2_p_birth', val('c2_p_birth'));
+            setTxt('out_c2_p_job', val('c2_p_job'));
+            
+            // 동적 블럭 반영
+            setHtml('out_c2_blocks', getBlocksPreviewHTML('char2'));
+        }
+
+        let timeout = null;
+        function debouncedUpdate() {
+            if (isInitialLoad) return;
+            clearTimeout(timeout);
+            timeout = setTimeout(() => { updatePreviewDOM(); }, 50);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.opacity = '1';
+            toast.style.transform = 'translate(-50%, -20px)';
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translate(-50%, 0)';
+            }, 3000);
+        }
+
+        function copyHTML() {
+            const finalCode = generateCode();
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(finalCode).then(() => showToast('✅ 코드가 클립보드에 복사되었습니다!'))
+                .catch(err => fallbackCopyTextToClipboard(finalCode));
+            } else { fallbackCopyTextToClipboard(finalCode); }
+        }
+
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed"; textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.focus(); textArea.select();
+            try { document.execCommand('copy') ? showToast('✅ 코드가 복사되었습니다!') : alert('복사 실패'); } 
+            catch (err) { alert('복사 실패'); }
+            document.body.removeChild(textArea);
+        }
+
+        function saveAsHTML() {
+            const finalCode = generateCode();
+            const blob = new Blob([finalCode], { type: 'text/html' });
+            const link = document.createElement('a');
+            link.download = 'pair_profile.html';
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            showToast('💾 HTML 파일이 저장되었습니다!');
+        }
+
+        function openInNewWindow() {
+            const blob = new Blob([generateCode()], { type: 'text/html;charset=utf-8' });
+            window.open(URL.createObjectURL(blob), '_blank');
+        }
+
+        function toggleMobile() {
+            const preview = document.getElementById('preview-panel');
+            const icon = document.getElementById('mobile-toggle-icon');
+            const text = document.getElementById('mobile-toggle-text');
+            isPreviewOpen = !isPreviewOpen;
+            if (isPreviewOpen) {
+                preview.classList.remove('translate-x-full'); preview.classList.add('translate-x-0');
+                icon.innerText = '✏️'; text.innerText = '편집하기';
+            } else {
+                preview.classList.add('translate-x-full'); preview.classList.remove('translate-x-0');
+                icon.innerText = '🖤'; text.innerText = '미리보기';
+            }
+        }
+
+        document.getElementById('form-container').addEventListener('input', debouncedUpdate);
+
+        window.onload = () => {
+            renderBlocksEditor('char1');
+            renderBlocksEditor('char2');
+            const iframe = document.getElementById('preview');
+            iframe.onload = () => {
+                isInitialLoad = false;
+                updatePreviewDOM();
+            };
+            iframe.srcdoc = generateCode();
+            
+            // 초기 접속 시 공지사항 오픈
+            openNotice();
+        };
+    </script>
+</body>
+</html>
