@@ -772,21 +772,34 @@
 
                 // 비율 깨짐을 방지하기 위해 높이를 스크롤 높이로 정확하게 계산
                 let targetHeight = 900;
-                const textPanel = targetView.querySelector('.custom-scroll');
-                if (textPanel) {
-                    targetHeight = Math.max(textPanel.scrollHeight, 900);
-                }
-
-                // PC 화면 표준 너비(1440px) 강제 고정 및 45:55 분할 유지 스타일 주입
+                
+                // PC 화면 표준 너비(1440px) 강제 고정
                 const style = document.createElement('style');
                 style.id = 'capture-style';
-                style.innerHTML = \`
-                    html, body { width: 1440px !important; height: \${targetHeight}px !important; overflow: hidden !important; }
-                    .view-section:not(.hidden) { width: 1440px !important; height: \${targetHeight}px !important; position: relative !important; display: flex !important; align-items: stretch !important; }
-                    .view-section:not(.hidden) > div.shrink-0 { height: \${targetHeight}px !important; min-height: \${targetHeight}px !important; flex: 0 0 45% !important; max-width: 45% !important; }
-                    .view-section:not(.hidden) > div.custom-scroll { height: \${targetHeight}px !important; flex: 0 0 55% !important; max-width: 55% !important; overflow: visible !important; }
-                    ::-webkit-scrollbar { display: none !important; }
-                \`;
+                
+                if (targetView.id === 'view-main') {
+                    // 메인 화면일 경우 가운데 정렬 유지
+                    style.innerHTML = \`
+                        html, body { width: 1440px !important; height: 900px !important; overflow: hidden !important; }
+                        #view-main { width: 1440px !important; height: 900px !important; position: relative !important; display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: center !important; }
+                        ::-webkit-scrollbar { display: none !important; }
+                    \`;
+                } else {
+                    // 캐릭터 상세 화면일 경우 45:55 분할 유지
+                    const textPanel = targetView.querySelector('.custom-scroll');
+                    if (textPanel) {
+                        targetHeight = Math.max(textPanel.scrollHeight, 900);
+                    }
+                    const isChar2 = targetView.id === 'view-char2';
+                    style.innerHTML = \`
+                        html, body { width: 1440px !important; height: \${targetHeight}px !important; overflow: hidden !important; }
+                        .view-section:not(.hidden) { width: 1440px !important; height: \${targetHeight}px !important; position: relative !important; display: flex !important; flex-direction: \${isChar2 ? 'row-reverse' : 'row'} !important; align-items: stretch !important; }
+                        .view-section:not(.hidden) > div.shrink-0 { height: \${targetHeight}px !important; min-height: \${targetHeight}px !important; flex: 0 0 45% !important; max-width: 45% !important; }
+                        .view-section:not(.hidden) > div.custom-scroll { height: \${targetHeight}px !important; flex: 0 0 55% !important; max-width: 55% !important; overflow: visible !important; }
+                        ::-webkit-scrollbar { display: none !important; }
+                    \`;
+                }
+                
                 document.head.appendChild(style);
 
                 // 스타일 적용 대기 후 캡처 실행
